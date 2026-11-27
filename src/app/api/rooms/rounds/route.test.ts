@@ -7,7 +7,7 @@ const claims = vi.fn();
 const dbRpc = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getClaims: claims }, rpc: dbRpc }) }));
 const callRounds = vi.fn();
-vi.mock("@/lib/ai/client", () => ({ openaiCallRounds: (x: unknown) => callRounds(x) }));
+vi.mock("@/lib/ai/client", () => ({ aiCallRounds: (x: unknown) => callRounds(x) }));
 const { POST, GET } = await import("./route");
 
 const URL_ = "http://localhost:3700/api/rooms/rounds";
@@ -66,6 +66,12 @@ describe("POST /api/rooms/rounds — 경계", () => {
   });
   it("키 없음·목 아님 → 503 (사용량 기록 전)", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
+    expect((await post(okBody)).status).toBe(503);
+    expect(dbRpc).not.toHaveBeenCalled();
+  });
+  it("회차 제공사를 anthropic 으로 바꾸면 Anthropic 키를 본다(OpenAI 키만 있으면 503)", async () => {
+    vi.stubEnv("AI_PROVIDER_ROUNDS", "anthropic");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
     expect((await post(okBody)).status).toBe(503);
     expect(dbRpc).not.toHaveBeenCalled();
   });

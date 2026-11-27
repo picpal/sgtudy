@@ -7,7 +7,7 @@ const claims = vi.fn();
 const dbRpc = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getClaims: claims }, rpc: dbRpc }) }));
 const callExplain = vi.fn();
-vi.mock("@/lib/ai/anthropic", () => ({ anthropicCallExplain: (x: unknown) => callExplain(x) }));
+vi.mock("@/lib/ai/client", () => ({ aiCallExplain: (x: unknown) => callExplain(x) }));
 const { POST, GET } = await import("./route");
 
 const URL_ = "http://localhost:3700/api/rooms/explain";

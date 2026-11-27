@@ -13,7 +13,7 @@ import { examEachRound, placeRounds, tasksPerRound, toPlan } from "./toPlan";
 /** 검증을 통과한 요청 — 라우트가 사용량을 남기기 전에 만든다(날짜 없는 요청은 상한을 쓰지 않는다) */
 export type PreparedRounds = { today: string; draft: Draft & { title: string; startDate: string; endDate: string }; schedule: Schedule; style: string[]; userLines: string[] };
 
-/** 모델 호출 — 실제는 client.ts(openaiCallRounds), 로컬·테스트는 rounds-mock.ts */
+/** 모델 호출 — 실제는 client.ts(aiCallRounds), 로컬·테스트는 rounds-mock.ts */
 export type CallRounds = (input: {
   system: string;
   messages: ChatInput[];

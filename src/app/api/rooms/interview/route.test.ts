@@ -7,7 +7,7 @@ const dbRpc = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getClaims: claims }, rpc: dbRpc }) }));
 vi.mock("@/lib/ai/tags", () => ({ loadTagDict: async () => [{ slug: "aws", label: "AWS", tone: "mint" }] }));
 const callModel = vi.fn();
-vi.mock("@/lib/ai/client", () => ({ openaiCallModel: (x: unknown) => callModel(x) }));
+vi.mock("@/lib/ai/client", () => ({ aiCallModel: (x: unknown) => callModel(x) }));
 const { POST, GET } = await import("./route");
 
 const URL_ = "http://localhost:3700/api/rooms/interview";

@@ -28,7 +28,7 @@ describe("AI 인터뷰 — 키·SDK·관리자 클라이언트 경계", () => {
   });
   it("SDK 를 실제로 부르는 파일은 server-only", () => {
     const users = src("src/lib/ai").filter(([, s]) => SDK.test(s));
-    expect(users.map(([f]) => path.basename(f)).sort()).toEqual(["anthropic.ts", "client.ts"]);
+    expect(users.map(([f]) => path.basename(f)).sort()).toEqual(["anthropic.ts", "openai.ts"]);
     for (const [f, s] of users) expect(s.startsWith('import "server-only"'), f).toBe(true);
   });
 });

@@ -1,24 +1,27 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { explainModel } from "./env";
-import type { CallExplain } from "./explain/explain";
-import { ExplainOut } from "./explain/schema";
+import type { z } from "zod";
+import type { StructuredCall } from "./structured";
 
 /*
- * 용어 해설의 실제 모델 호출(Anthropic). 인터뷰·회차는 client.ts(OpenAI) 그대로.
- * Opus 5.5 는 thinking 을 끌 수 없어(disabled 는 400) effort low 로 깊이만 줄인다. max_tokens 는 thinking 을 포함 — 출력 ≈450 보다 넉넉히.
- * fallbacks "default": 안전 분류기가 거절하면 서버가 같은 요청을 다른 모델로 다시 돌린다(사용자는 503 대신 해설을 받는다).
- * 실패(타임아웃·429·5xx·거절·잘림·파싱 실패)는 { ok:false, status } — 라우트가 503 으로 바꾸고, 원문 메시지는 밖으로 내지 않는다.
- * system 은 ≈1k 토큰이라 캐시 최소 길이에 못 미친다 — cache_control 을 붙이지 않는다.
+ * Anthropic 어댑터. 비스트리밍 · JSON 스키마 출력(output_config.format) · effort low · 도구 없음.
+ * Opus 5.5 는 thinking 을 끌 수 없어(disabled 는 400) effort 로 깊이만 줄인다. max_tokens 는 thinking 을 포함한다.
+ * fallbacks "default": 안전 분류기가 거절하면 서버가 같은 요청을 다른 모델로 다시 돌린다(사용자는 503 대신 결과를 받는다).
+ * 프롬프트 캐시(cache_control)는 붙이지 않는다 — 해설 system 은 캐시 최소 길이에 못 미친다.
  */
 
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }));
 
 // parse() 대신 create() — parse 는 폴백 응답의 모든 text 블록(앞 모델의 거절 문장 포함)을 JSON 으로 읽다 던져, 성공한 폴백을 실패로 만든다.
-// 스키마만 보내고, 모양 검사는 runExplain 의 ExplainOut.safeParse 가 한다
-const FORMAT = { type: "json_schema" as const, schema: betaZodOutputFormat(ExplainOut).schema };
+// 스키마만 보내고(SDK 가 API 가 못 받는 제약을 걷어 낸 판), 모양 검사는 기능 쪽(run*) 의 safeParse 가 한다
+const formats = new WeakMap<z.ZodType, { type: "json_schema"; schema: Record<string, unknown> }>();
+const formatFor = (schema: z.ZodType) => {
+  let f = formats.get(schema);
+  if (!f) formats.set(schema, (f = { type: "json_schema", schema: betaZodOutputFormat(schema).schema }));
+  return f;
+};
 
 /** 마지막 fallback 블록 뒤(= 응답을 끝낸 모델)의 text 만 이어 JSON 으로. 없거나 깨지면 undefined */
 function finalJson(content: Anthropic.Beta.BetaContentBlock[]): unknown {
@@ -31,21 +34,19 @@ function finalJson(content: Anthropic.Beta.BetaContentBlock[]): unknown {
   }
 }
 
-/** 25s · 재시도 없음(라우트 maxDuration 30 안) */
-export const anthropicCallExplain: CallExplain = async ({ system, messages }) => {
-  const model = explainModel();
+export const anthropicStructured: StructuredCall = async (spec, input, model) => {
   try {
     const res = await getClient().beta.messages.create(
       {
         model,
-        max_tokens: 4000,
-        system,
-        messages,
-        output_config: { effort: "low", format: FORMAT },
+        max_tokens: spec.maxTokens.anthropic,
+        system: input.system,
+        messages: input.messages,
+        output_config: { effort: "low", format: formatFor(spec.schema) },
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
       },
-      { timeout: 25_000, maxRetries: 0 },
+      { timeout: spec.timeoutMs, maxRetries: spec.maxRetries },
     );
     const output = res.stop_reason === "end_turn" ? finalJson(res.content) : undefined;
     if (output === undefined) return { ok: false, status: 200 }; // 잘림·거절·JSON 아님

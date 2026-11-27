@@ -1,6 +1,6 @@
 import { ApiException, rpc, type Db } from "@/lib/api/errors";
-import { openaiCallRounds } from "@/lib/ai/client";
-import { aiInterviewEnabled, aiMock } from "@/lib/ai/env";
+import { aiCallRounds } from "@/lib/ai/client";
+import { aiMock, aiRoundsEnabled } from "@/lib/ai/env";
 import { failJson, MAX_INTERVIEW_BODY, MSG, sameOrigin } from "@/lib/ai/http";
 import { prepareRounds, runRounds } from "@/lib/ai/rounds/rounds";
 import { mockCallRounds } from "@/lib/ai/rounds/rounds-mock";
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return failJson(400, "VALIDATION_FAILED", MSG.VALIDATION_FAILED);
   const prepared = prepareRounds(parsed.data, kstToday());
   if (!prepared) return failJson(400, "VALIDATION_FAILED", MSG.ROUNDS_NO_PERIOD);
-  if (!aiInterviewEnabled()) return failJson(503, "AI_UNAVAILABLE", MSG.ROUNDS_UNAVAILABLE);
+  if (!aiRoundsEnabled()) return failJson(503, "AI_UNAVAILABLE", MSG.ROUNDS_UNAVAILABLE);
 
   let usageId: number;
   try {
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
   }
 
   const t0 = Date.now();
-  const r = await runRounds(prepared, { callRounds: aiMock() ? mockCallRounds : openaiCallRounds });
+  const r = await runRounds(prepared, { callRounds: aiMock() ? mockCallRounds : aiCallRounds });
   const ms = Date.now() - t0;
   if (!r.ok) {
     log({ n: prepared.schedule.rounds.length, ms, status: r.status ?? "error" });

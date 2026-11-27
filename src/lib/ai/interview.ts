@@ -7,7 +7,7 @@ import { MAX_MESSAGES, ModelTurnIn, SAY_MAX, type Draft, type Dropped, type Fiel
 /* 인터뷰 한 턴 — 순수 로직. 모델 호출은 주입(callModel)이라 테스트·목 모드는 대본을 끼운다. I/O·키 없음 */
 
 export type Usage = { in: number; out: number; cached: number };
-/** 모델 호출 — 실제는 client.ts(openaiCallModel), 로컬·테스트는 interview-mock.ts */
+/** 모델 호출 — 실제는 client.ts(aiCallModel), 로컬·테스트는 interview-mock.ts */
 export type CallModel = (input: {
   system: string;
   messages: ChatInput[];
