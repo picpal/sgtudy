@@ -3,7 +3,7 @@ import { clipContext } from "./normalize";
 import type { RoomMeta, Source } from "./schema";
 
 /*
- * 용어 해설 프롬프트. system 은 상수 하나(요청 사이 바이트 동일 → 프롬프트 캐시, prompt_cache_key "sgtudy-term-explain").
+ * 용어 해설 프롬프트. system 은 상수 하나(요청 사이 바이트 동일).
  * 방 메타·영역·문맥·용어는 user 메시지 하나의 데이터 블록에만, 전부 escapeData. 시험 문항·정답·해설은 서버가 넣지 않는다
  */
 

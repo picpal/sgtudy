@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { ApiException, rpc, type Db } from "@/lib/api/errors";
-import { openaiCallExplain } from "@/lib/ai/client";
+import { anthropicCallExplain } from "@/lib/ai/anthropic";
 import { aiExplainEnabled, aiMock } from "@/lib/ai/env";
 import { runExplain } from "@/lib/ai/explain/explain";
 import { mockCallExplain } from "@/lib/ai/explain/explain-mock";
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     return ok({ hit: true, body: sanitizeExplain(cached.data, term) });
   }
 
-  const r = await runExplain({ room: begin.room, source, context, term }, { callExplain: aiMock() ? mockCallExplain : openaiCallExplain });
+  const r = await runExplain({ room: begin.room, source, context, term }, { callExplain: aiMock() ? mockCallExplain : anthropicCallExplain });
   const ms = Date.now() - t0;
   if (!r.ok) {
     log({ hit: false, ms, status: r.status ?? "error" });

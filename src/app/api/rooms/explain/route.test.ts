@@ -7,7 +7,7 @@ const claims = vi.fn();
 const dbRpc = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { getClaims: claims }, rpc: dbRpc }) }));
 const callExplain = vi.fn();
-vi.mock("@/lib/ai/client", () => ({ openaiCallExplain: (x: unknown) => callExplain(x) }));
+vi.mock("@/lib/ai/anthropic", () => ({ anthropicCallExplain: (x: unknown) => callExplain(x) }));
 const { POST, GET } = await import("./route");
 
 const URL_ = "http://localhost:3700/api/rooms/explain";
@@ -23,8 +23,9 @@ let info: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   claims.mockReset().mockResolvedValue({ data: { claims: { sub: "u-1" } } });
   dbRpc.mockReset().mockImplementation(async (name: string) => (name === "ai_explain_begin" ? { data: { hit: false, id: 7, room }, error: null } : { data: null, error: null }));
-  callExplain.mockReset().mockResolvedValue({ ok: true, output: out, usage: { in: 500, out: 450, cached: 300 }, model: "gpt-6-luna" });
-  vi.stubEnv("OPENAI_API_KEY", "test-key");
+  callExplain.mockReset().mockResolvedValue({ ok: true, output: out, usage: { in: 500, out: 450, cached: 300 }, model: "claude-opus-5-5" });
+  vi.stubEnv("ANTHROPIC_API_KEY", "test-key");
+  vi.stubEnv("OPENAI_API_KEY", "");
   vi.stubEnv("AI_INTERVIEW_MOCK", "");
   vi.stubEnv("AI_EXPLAIN_OFF", "");
   info = vi.spyOn(console, "info").mockImplementation(() => {});
@@ -58,10 +59,13 @@ describe("POST /api/rooms/explain — 경계", () => {
     expect(dbRpc).not.toHaveBeenCalled();
     expect((await post({ ...okBody, term: "가".repeat(40) })).status).toBe(200);
   });
-  it("키 없음 · AI_EXPLAIN_OFF=1 → 503 (RPC 전)", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "");
+  it("키 없음 · OpenAI 키만 있음 · AI_EXPLAIN_OFF=1 → 503 (RPC 전)", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
     expect((await post(okBody)).status).toBe(503);
     vi.stubEnv("OPENAI_API_KEY", "k");
+    expect((await post(okBody)).status).toBe(503);
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
     vi.stubEnv("AI_EXPLAIN_OFF", "1");
     const r = await post(okBody);
     expect([r.status, (await r.json()).message]).toEqual([503, "지금은 AI 해설이 어려워요 · 잠시 후 다시 해 주세요"]);
@@ -103,7 +107,7 @@ describe("POST /api/rooms/explain — 흐름", () => {
     }
   });
   it("응시 화면(exam_take, 0055): begin 에 p_take_node · body 를 캐시에 넘기지 않음 · 보기·정답 지목 문장 제거 · nodeId 없으면 400", async () => {
-    callExplain.mockResolvedValue({ ok: true, output: { ...out, oneLiner: "IP 범위를 적는 방식이에요. 정답은 2번이에요", points: ["2번 보기가 맞아요", "/16 ~ /28"] }, usage: { in: 500, out: 450, cached: 300 }, model: "gpt-6-luna" });
+    callExplain.mockResolvedValue({ ok: true, output: { ...out, oneLiner: "IP 범위를 적는 방식이에요. 정답은 2번이에요", points: ["2번 보기가 맞아요", "/16 ~ /28"] }, usage: { in: 500, out: 450, cached: 300 }, model: "claude-opus-5-5" });
     const r = await post({ ...okBody, source: "exam_take", nodeId: "311" });
     expect(r.status).toBe(200);
     const b = (await r.json()).body;
@@ -127,7 +131,7 @@ describe("POST /api/rooms/explain — 흐름", () => {
     expect(arg.messages[0].content).toContain("AWS SAA");
     expect(arg.messages[0].content).not.toMatch(/정답|answer|explanation/i);
     const done = dbRpc.mock.calls.find((c) => c[0] === "ai_explain_done")![1];
-    expect(done).toMatchObject({ p_id: 7, p_slug: "aws", p_term_key: KEY, p_norm_term: "cidr 블록", p_in: 500, p_out: 450, p_cached: 300, p_model: "gpt-6-luna" });
+    expect(done).toMatchObject({ p_id: 7, p_slug: "aws", p_term_key: KEY, p_norm_term: "cidr 블록", p_in: 500, p_out: 450, p_cached: 300, p_model: "claude-opus-5-5" });
     expect(done.p_body.kind).toBe("term");
   });
   it("done 실패해도 200", async () => {
@@ -159,7 +163,7 @@ describe("POST /api/rooms/explain — 흐름", () => {
     expect(dbRpc.mock.calls.some((c) => c[0] === "ai_explain_done")).toBe(false);
   });
   it("목 모드 → 키 없이 대본", async () => {
-    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("ANTHROPIC_API_KEY", "");
     vi.stubEnv("AI_INTERVIEW_MOCK", "1");
     const r = await post(okBody);
     expect(r.status).toBe(200);
